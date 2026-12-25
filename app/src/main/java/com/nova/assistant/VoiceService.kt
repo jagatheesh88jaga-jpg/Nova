@@ -256,11 +256,14 @@ class VoiceService : Service() {
             }
 
         } catch (e: Exception) {
-            Log.e("NOVA", "Cloud request failed", e)
+    Log.e("NOVA", "Cloud request failed", e)
 
-            handler.post {
-                say("Cloud-க்கு connect ஆக முடியல")
-            }
+    val errorMessage = e.message ?: e.javaClass.simpleName
+
+    handler.post {
+        say("Cloud error: $errorMessage")
+    }
+        }
         }
     }.start()
     }

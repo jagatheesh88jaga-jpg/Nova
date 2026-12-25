@@ -235,16 +235,34 @@ class VoiceService : Service() {
     }
 
     private fun handle(heard: List<String>) {
-        if (heard.isEmpty()) return schedule(500)
-        val command = processor.process(heard, wakeRequired)
-        Log.d("NOVA", "intent=${command.intent} confidence=${command.confidence}")
-        if (command.intent == NovaIntent.IGNORE) return schedule(300)
+    if (heard.isEmpty()) return schedule(500)
 
-        val outcome = executor.execute(command)
-        val app = command.entity
-        if (outcome.success && app != null && command.intent == NovaIntent.OPEN_APP) processor.rememberApp(app)
-        val reply = outcome.reply
-        if (reply == null) schedule(700) else say(reply)
+    val commandText = heard.firstOrNull().orEmpty()
+    if (commandText.isBlank()) return schedule(500)
+
+    Thread {
+        try {
+            val response = kotlinx.coroutines.runBlocking {
+                CloudClient.plan(
+                    command = commandText,
+                    currentApp = "",
+                    screenText = ""
+                )
+            }
+
+            handler.post {
+                Log.d("NOVA", "Cloud response=$response")
+                say(response)
+            }
+
+        } catch (e: Exception) {
+            Log.e("NOVA", "Cloud request failed", e)
+
+            handler.post {
+                say("Cloud-க்கு connect ஆக முடியல")
+            }
+        }
+    }.start()
     }
 
     private fun say(text: String) {

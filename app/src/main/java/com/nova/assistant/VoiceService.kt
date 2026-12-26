@@ -74,7 +74,6 @@ class VoiceService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "NOVA status", NotificationManager.IMPORTANCE_LOW)
         )
-        // These are system broadcasts, so no export flag is needed.
         registerReceiver(screenReceiver, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -109,7 +108,6 @@ class VoiceService : Service() {
             ACTION_PAUSE -> { paused = true; stopListening(); update(PAUSED) }
             else -> { paused = false; failures = 0; update(LISTENING); schedule(300) }
         }
-        // Android does not let a microphone service restart itself from the background.
         return START_NOT_STICKY
     }
 
@@ -117,7 +115,6 @@ class VoiceService : Service() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) return false
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             Toast.makeText(this, "Speech recognition app இல்ல. Google app-ஐ enable பண்ணுங்க.", Toast.LENGTH_LONG).show()
-            // Still show the notification, so that Android gets the startForeground call it expects.
         }
         return try {
             status = LISTENING
@@ -141,14 +138,12 @@ class VoiceService : Service() {
 
     private fun listen() {
         if (paused || !screenOn || speaking) return
-        // Leave the microphone alone during phone and VoIP calls.
         if (audio.mode != AudioManager.MODE_NORMAL) return schedule(3000)
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             update("Speech recognition கிடைக்கல")
             return schedule(60_000)
         }
         try {
-            // While a video or song plays, require "Nova" so that its audio cannot give commands.
             wakeRequired = audio.isMusicActive
             val engine = recognizer ?: SpeechRecognizer.createSpeechRecognizer(this).also {
                 it.setRecognitionListener(listener)
@@ -235,37 +230,22 @@ class VoiceService : Service() {
     }
 
     private fun handle(heard: List<String>) {
-    if (heard.isEmpty()) return schedule(500)
+        if (heard.isEmpty()) return schedule(500)
 
-    val commandText = heard.firstOrNull().orEmpty()
-    if (commandText.isBlank()) return schedule(500)
+        val command = processor.process(heard, wakeRequired)
+        Log.d("NOVA", "intent=${command.intent} confidence=${command.confidence}")
 
-    Thread {
-        try {
-            val response = kotlinx.coroutines.runBlocking {
-                CloudClient.plan(
-                    command = commandText,
-                    currentApp = "",
-                    screenText = ""
-                )
-            }
+        if (command.intent == NovaIntent.IGNORE) return schedule(300)
 
-            handler.post {
-                Log.d("NOVA", "Cloud response=$response")
-                say(response)
-            }
+        val outcome = executor.execute(command)
+        val app = command.entity
 
-        } catch (e: Exception) {
-    Log.e("NOVA", "Cloud request failed", e)
-
-    val errorMessage = e.message ?: e.javaClass.simpleName
-
-    handler.post {
-        say("Cloud error: $errorMessage")
-    }
+        if (outcome.success && app != null && command.intent == NovaIntent.OPEN_APP) {
+            processor.rememberApp(app)
         }
-        }
-    }.start()
+
+        val reply = outcome.reply
+        if (reply == null) schedule(700) else say(reply)
     }
 
     private fun say(text: String) {
@@ -273,13 +253,16 @@ class VoiceService : Service() {
         if (engine != null && ttsReady) {
             speaking = true
             stopListening()
+
             if (engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nova") == TextToSpeech.SUCCESS) {
                 handler.removeCallbacks(speechDone)
                 handler.postDelayed(speechDone, 6000)
                 return
             }
+
             speaking = false
         }
+
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
         schedule(1000)
     }
@@ -292,7 +275,9 @@ class VoiceService : Service() {
 
     private fun action(label: String, command: String, code: Int): Notification.Action {
         val pending = PendingIntent.getService(
-            this, code, Intent(this, VoiceService::class.java).setAction(command),
+            this,
+            code,
+            Intent(this, VoiceService::class.java).setAction(command),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
         return Notification.Action.Builder(null, label, pending).build()
@@ -305,7 +290,8 @@ class VoiceService : Service() {
         .setOngoing(true)
         .setOnlyAlertOnce(true)
         .addAction(
-            if (paused) action("Resume", ACTION_RESUME, 1) else action("Pause", ACTION_PAUSE, 2)
+            if (paused) action("Resume", ACTION_RESUME, 1)
+            else action("Pause", ACTION_PAUSE, 2)
         )
         .addAction(action("Stop", ACTION_STOP, 3))
         .build()

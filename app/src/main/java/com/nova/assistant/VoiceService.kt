@@ -71,13 +71,8 @@ class VoiceService : Service() {
         executor = ActionExecutor(this)
         audio = getSystemService(AUDIO_SERVICE) as AudioManager
         screenOn = (getSystemService(POWER_SERVICE) as PowerManager).isInteractive
-
         getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(
-                CHANNEL,
-                "NOVA status",
-                NotificationManager.IMPORTANCE_LOW
-            )
+            NotificationChannel(CHANNEL, "NOVA status", NotificationManager.IMPORTANCE_LOW)
         )
 
         registerReceiver(screenReceiver, IntentFilter().apply {
@@ -94,7 +89,6 @@ class VoiceService : Service() {
 
                 engine.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = Unit
-
                     override fun onDone(utteranceId: String?) {
                         handler.post(speechDone)
                     }
@@ -205,20 +199,32 @@ class VoiceService : Service() {
                     recognizer = it
                 }
 
-            val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            val request = Intent(
+                RecognizerIntent.ACTION_RECOGNIZE_SPEECH
+            ).apply {
                 putExtra(
                     RecognizerIntent.EXTRA_LANGUAGE_MODEL,
                     RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
                 )
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "ta-IN")
-                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 4)
-                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE,
+                    "ta-IN"
+                )
+                putExtra(
+                    RecognizerIntent.EXTRA_MAX_RESULTS,
+                    4
+                )
+                putExtra(
+                    RecognizerIntent.EXTRA_CALLING_PACKAGE,
+                    packageName
+                )
             }
 
             engine.startListening(request)
 
             handler.removeCallbacks(watchdog)
             handler.postDelayed(watchdog, 30_000)
+
         } catch (e: Exception) {
             Log.w(
                 "NOVA",
@@ -273,11 +279,12 @@ class VoiceService : Service() {
             failures = 0
             update(LISTENING)
 
-            val heard = results
-                ?.getStringArrayList(
-                    SpeechRecognizer.RESULTS_RECOGNITION
-                )
-                .orEmpty()
+            val heard =
+                results
+                    ?.getStringArrayList(
+                        SpeechRecognizer.RESULTS_RECOGNITION
+                    )
+                    .orEmpty()
 
             handle(heard)
         }
@@ -286,6 +293,7 @@ class VoiceService : Service() {
             handler.removeCallbacks(watchdog)
 
             when (error) {
+
                 SpeechRecognizer.ERROR_NO_MATCH,
                 SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> {
                     failures = minOf(failures + 1, 6)
@@ -297,6 +305,7 @@ class VoiceService : Service() {
                 SpeechRecognizer.ERROR_SERVER -> {
                     failures = minOf(failures + 1, 6)
                     update("Network பிரச்சனை — மறுபடி முயற்சிக்கிறேன்")
+
                     resetRecognizer(
                         minOf(
                             60_000L,
@@ -333,9 +342,14 @@ class VoiceService : Service() {
     }
 
     private fun handle(heard: List<String>) {
-        if (heard.isEmpty()) return schedule(500)
+        if (heard.isEmpty()) {
+            return schedule(500)
+        }
 
-        val command = processor.process(heard, wakeRequired)
+        val command = processor.process(
+            heard,
+            wakeRequired
+        )
 
         Log.d(
             "NOVA",
@@ -347,6 +361,7 @@ class VoiceService : Service() {
         }
 
         val outcome = executor.execute(command)
+
         val app = command.entity
 
         if (
@@ -362,4 +377,128 @@ class VoiceService : Service() {
         if (reply == null) {
             schedule(700)
         } else {
-            say(reply
+            say(reply)
+        }
+    }
+
+    private fun say(text: String) {
+        val engine = tts
+
+        if (engine != null && ttsReady) {
+            speaking = true
+            stopListening()
+
+            if (
+                engine.speak(
+                    text,
+                    TextToSpeech.QUEUE_FLUSH,
+                    null,
+                    "nova"
+                ) == TextToSpeech.SUCCESS
+            ) {
+                handler.removeCallbacks(speechDone)
+                handler.postDelayed(speechDone, 6000)
+                return
+            }
+
+            speaking = false
+        }
+
+        Toast.makeText(
+            this,
+            text,
+            Toast.LENGTH_SHORT
+        ).show()
+
+        schedule(1000)
+    }
+
+    private fun update(text: String) {
+        if (!started || status == text) return
+
+        status = text
+
+        getSystemService(
+            NotificationManager::class.java
+        ).notify(
+            ID,
+            notification()
+        )
+    }
+
+    private fun action(
+        label: String,
+        command: String,
+        code: Int
+    ): Notification.Action {
+
+        val pending = PendingIntent.getService(
+            this,
+            code,
+            Intent(
+                this,
+                VoiceService::class.java
+            ).setAction(command),
+            PendingIntent.FLAG_IMMUTABLE or
+                PendingIntent.FLAG_UPDATE_CURRENT
+        )
+
+        return Notification.Action.Builder(
+            null,
+            label,
+            pending
+        ).build()
+    }
+
+    private fun notification(): Notification =
+        Notification.Builder(
+            this,
+            CHANNEL
+        )
+            .setSmallIcon(R.drawable.ic_nova)
+            .setContentTitle("NOVA")
+            .setContentText(status)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(
+                if (paused) {
+                    action("Resume", ACTION_RESUME, 1)
+                } else {
+                    action("Pause", ACTION_PAUSE, 2)
+                }
+            )
+            .addAction(
+                action("Stop", ACTION_STOP, 3)
+            )
+            .build()
+
+    override fun onDestroy() {
+        started = false
+        stopListening()
+        handler.removeCallbacksAndMessages(null)
+        unregisterReceiver(screenReceiver)
+        tts?.shutdown()
+        tts = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL = "nova_status"
+        private const val ID = 1
+
+        private const val LISTENING =
+            "NOVA கேட்டுக்கொண்டிருக்கிறது"
+
+        private const val PAUSED =
+            "NOVA pause-ல இருக்கு"
+
+        const val ACTION_PAUSE =
+            "com.nova.assistant.PAUSE"
+
+        const val ACTION_RESUME =
+            "com.nova.assistant.RESUME"
+
+        const val ACTION_STOP =
+            "com.nova.assistant.STOP"
+    }
+}

@@ -229,24 +229,42 @@ class VoiceService : Service() {
             }
         }
     }
-
     private fun handle(heard: List<String>) {
-        if (heard.isEmpty()) return schedule(500)
+    if (heard.isEmpty()) return schedule(500)
 
-        val command = processor.process(heard, wakeRequired)
-        Log.d("NOVA", "intent=${command.intent} confidence=${command.confidence}")
+    val command = processor.process(heard, wakeRequired)
+    Log.d("NOVA", "intent=${command.intent} confidence=${command.confidence}")
 
-        if (command.intent == NovaIntent.IGNORE) return schedule(300)
+    if (command.intent == NovaIntent.IGNORE) {
+        return schedule(300)
+    }
 
-        val outcome = executor.execute(command)
-        val app = command.entity
+    val userText = heard.firstOrNull().orEmpty()
 
-        if (outcome.success && app != null && command.intent == NovaIntent.OPEN_APP) {
-            processor.rememberApp(app)
-        }
+    val foregroundApp = MyAccessibilityService.foregroundPackage
 
-        val reply = outcome.reply
-        if (reply == null) schedule(700) else say(reply)
+    val plan = brain.plan(
+        userText = userText,
+        foregroundPackage = foregroundApp,
+        screenAvailable = false
+    )
+
+    Log.d("NOVA", "AgentPlan=$plan")
+
+    val outcome = executor.execute(command)
+    val app = command.entity
+
+    if (outcome.success && app != null && command.intent == NovaIntent.OPEN_APP) {
+        processor.rememberApp(app)
+    }
+
+    val reply = outcome.reply
+    if (reply == null) {
+        schedule(700)
+    } else {
+        say(reply)
+    }
+}
     }
 
     private fun say(text: String) {

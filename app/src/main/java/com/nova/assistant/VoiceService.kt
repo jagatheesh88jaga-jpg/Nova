@@ -360,7 +360,7 @@ Log.d(
     "NOVA",
     "AgentBrain plan created: ${plan.steps.size} steps"
 )
-val execution = agentExecutor.executePlan(plan)
+val execution = agentExecutor.execute(plan)
 
 Log.d(
     "NOVA",

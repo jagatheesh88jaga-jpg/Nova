@@ -360,6 +360,14 @@ Log.d(
     "NOVA",
     "AgentBrain plan created: ${plan.steps.size} steps"
 )
+val execution = agentExecutor.executePlan(plan)
+
+Log.d(
+    "NOVA",
+    "AgentExecutor result: ${execution.message}"
+)
+
+say(execution.message)
 
         val command = processor.process(
             heard,

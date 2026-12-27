@@ -33,6 +33,7 @@ class VoiceService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private val processor = VoiceCommandProcessor()
     private val brain = AgentBrain()
+    private val agentExecutor = AgentExecutor()
     private lateinit var executor: ActionExecutor
     private lateinit var audio: AudioManager
 

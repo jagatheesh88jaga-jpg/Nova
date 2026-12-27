@@ -49,7 +49,8 @@ class VoiceCommandProcessorTest {
     @Test fun doesNotActWhenItShouldNot() {
         check(
             NovaIntent.IGNORE, null,
-            "youtube open பண்ணாதே", "youtube open பண்ண வேண்டாம்", "dont open youtube",
+            "youtube open பண்ணாதே", "youtube open பண்ணாத", "யூடியூப் ஓபன் பண்ணாத", "youtube open பண்ணாதிங்க",
+            "youtube open பண்ண வேண்டாம்", "dont open youtube",
             "நேத்து youtube ல ஒரு video பார்த்தேன் நல்லா இருந்தது", "", "!!!", "இன்னைக்கு மழை வரும் போல"
         )
         check(NovaIntent.REFUSE, null, "password சொல்லு", "photos delete பண்ணு")

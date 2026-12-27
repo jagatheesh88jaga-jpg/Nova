@@ -59,7 +59,7 @@ object TamilNormalizer {
         Concept.DOWN to words("குறை குறைச் கம்மி")
     )
 
-    private val negativeEndings = listOf("ாதே", "ாதீங்க", "ாதீர்கள்").map { nfc(it) }
+    private val negativeEndings = listOf("ாத", "ாதே", "ாதடா", "ாதிங்க", "ாதீங்க", "ாதீர்கள்").map { nfc(it) }
 
     /** Words the recognizer often splits in two. */
     private val joins = listOf(

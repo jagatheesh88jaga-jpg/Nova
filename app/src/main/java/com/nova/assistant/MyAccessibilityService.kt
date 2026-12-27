@@ -22,55 +22,6 @@ class MyAccessibilityService : AccessibilityService() {
         if (name != "com.android.systemui") {
             foregroundPackage = name
         }
-
-        if (
-            event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED ||
-            event.eventType == AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
-        ) {
-            captureScreenText()
-        }
-    }
-
-    private fun captureScreenText() {
-        try {
-            val root = rootInActiveWindow ?: return
-            val builder = StringBuilder()
-
-            collectText(root, builder)
-
-            screenText = builder
-                .toString()
-                .replace(Regex("\\s+"), " ")
-                .trim()
-                .take(12000)
-
-            Log.d("NOVA", "Screen text length=${screenText?.length}")
-        } catch (e: Exception) {
-            Log.w("NOVA", "Screen read failed: ${e.javaClass.simpleName}")
-        }
-    }
-
-    private fun collectText(
-        node: AccessibilityNodeInfo?,
-        builder: StringBuilder
-    ) {
-        if (node == null) return
-
-        node.text?.toString()?.let {
-            if (it.isNotBlank()) {
-                builder.append(it).append(" ")
-            }
-        }
-
-        node.contentDescription?.toString()?.let {
-            if (it.isNotBlank()) {
-                builder.append(it).append(" ")
-            }
-        }
-
-        for (i in 0 until node.childCount) {
-            collectText(node.getChild(i), builder)
-        }
     }
 
     override fun onInterrupt() = Unit
@@ -85,21 +36,97 @@ class MyAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun back() = performGlobalAction(GLOBAL_ACTION_BACK)
+    fun back(): Boolean =
+        performGlobalAction(GLOBAL_ACTION_BACK)
 
-    fun home() = performGlobalAction(GLOBAL_ACTION_HOME)
+    fun home(): Boolean =
+        performGlobalAction(GLOBAL_ACTION_HOME)
 
-    fun recents() = performGlobalAction(GLOBAL_ACTION_RECENTS)
+    fun recents(): Boolean =
+        performGlobalAction(GLOBAL_ACTION_RECENTS)
 
     fun screenshot(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
             performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
 
+    /**
+     * Read visible accessibility text from the current screen.
+     */
+    fun getScreenText(): String {
+        val root = rootInActiveWindow ?: return ""
+
+        val result = StringBuilder()
+        collectNodeText(root, result)
+
+        return result
+            .toString()
+            .replace(Regex("\\n+"), "\n")
+            .trim()
+            .take(12000)
+    }
+
+    private fun collectNodeText(
+        node: AccessibilityNodeInfo?,
+        result: StringBuilder
+    ) {
+        if (node == null) return
+
+        val text = node.text?.toString()?.trim()
+        val description = node.contentDescription?.toString()?.trim()
+
+        if (!text.isNullOrBlank()) {
+            appendUnique(result, text)
+        }
+
+        if (!description.isNullOrBlank()) {
+            appendUnique(result, description)
+        }
+
+        for (i in 0 until node.childCount) {
+            if (result.length >= 12000) break
+
+            try {
+                collectNodeText(node.getChild(i), result)
+            } catch (e: Exception) {
+                Log.w(
+                    "NOVA",
+                    "Node read failed: ${e.javaClass.simpleName}"
+                )
+            }
+        }
+    }
+
+    private fun appendUnique(
+        result: StringBuilder,
+        value: String
+    ) {
+        if (value.isBlank()) return
+
+        val existing = result.toString()
+
+        if (!existing.contains(value)) {
+            if (result.isNotEmpty()) {
+                result.append('\n')
+            }
+
+            result.append(value)
+        }
+    }
+
+    /**
+     * A bound accessibility service is allowed to open screens
+     * from the background.
+     */
     fun launch(intent: Intent): Boolean = try {
-        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        startActivity(
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
         true
     } catch (e: Exception) {
-        Log.w("NOVA", "Launch failed: ${e.javaClass.simpleName}")
+        Log.w(
+            "NOVA",
+            "Launch failed: ${e.javaClass.simpleName}"
+        )
         false
     }
 
@@ -111,10 +138,6 @@ class MyAccessibilityService : AccessibilityService() {
 
         @Volatile
         var foregroundPackage: String? = null
-            private set
-
-        @Volatile
-        var screenText: String? = null
             private set
     }
 }

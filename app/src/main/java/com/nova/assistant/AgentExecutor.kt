@@ -7,7 +7,8 @@ class AgentExecutor {
         val message: String
     )
 
-    fun execute(plan: AgentPlan): ExecutionResult {
+    fun executePlan(plan: AgentPlan): ExecutionResult {
+
         if (plan.steps.isEmpty()) {
             return ExecutionResult(
                 success = false,
@@ -18,6 +19,7 @@ class AgentExecutor {
         val messages = mutableListOf<String>()
 
         for (step in plan.steps) {
+
             when (step.type) {
 
                 AgentStepType.INSPECT_SCREEN -> {
@@ -45,7 +47,25 @@ class AgentExecutor {
                 }
 
                 AgentStepType.GO_BACK -> {
-                    messages += "Back செய்ய வேண்டும்"
+                    val service = MyAccessibilityService.instance
+
+                    if (service == null) {
+                        return ExecutionResult(
+                            success = false,
+                            message = "NOVA Accessibility ON இல்லை."
+                        )
+                    }
+
+                    val ok = service.back()
+
+                    if (ok) {
+                        messages += "Back செய்துவிட்டேன்"
+                    } else {
+                        return ExecutionResult(
+                            success = false,
+                            message = "Back செய்ய முடியவில்லை."
+                        )
+                    }
                 }
 
                 AgentStepType.MODIFY -> {
@@ -53,7 +73,7 @@ class AgentExecutor {
                 }
 
                 AgentStepType.VERIFY -> {
-                    messages += "Action வெற்றியாக நடந்ததா verify செய்ய வேண்டும்"
+                    messages += "செய்த action-ஐ verify செய்ய வேண்டும்"
                 }
 
                 AgentStepType.REPORT -> {
@@ -61,7 +81,7 @@ class AgentExecutor {
                 }
 
                 AgentStepType.ASK_USER -> {
-                    messages += "User-ிடம் clarification கேட்க வேண்டும்"
+                    messages += "User-கிட்ட clarification கேட்க வேண்டும்"
                 }
 
                 AgentStepType.CONFIRM -> {

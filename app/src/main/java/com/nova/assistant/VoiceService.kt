@@ -32,6 +32,7 @@ class VoiceService : Service() {
 
     private val handler = Handler(Looper.getMainLooper())
     private val processor = VoiceCommandProcessor()
+    private val brain = AgentBrain()
     private lateinit var executor: ActionExecutor
     private lateinit var audio: AudioManager
 
@@ -345,6 +346,19 @@ class VoiceService : Service() {
         if (heard.isEmpty()) {
             return schedule(500)
         }
+        val userText = heard.firstOrNull().orEmpty()
+val foregroundApp = MyAccessibilityService.foregroundPackage
+
+val plan = brain.plan(
+    userText = userText,
+    foregroundPackage = foregroundApp,
+    screenAvailable = false
+)
+
+Log.d(
+    "NOVA",
+    "AgentBrain plan created: ${plan.steps.size} steps"
+)
 
         val command = processor.process(
             heard,

@@ -15,10 +15,9 @@ class MyAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        if (event == null) return
+        if (event?.eventType != AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return
 
         val name = event.packageName?.toString() ?: return
-
         if (name != "com.android.systemui") {
             foregroundPackage = name
         }
@@ -36,13 +35,13 @@ class MyAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    fun back(): Boolean =
+    fun back() =
         performGlobalAction(GLOBAL_ACTION_BACK)
 
-    fun home(): Boolean =
+    fun home() =
         performGlobalAction(GLOBAL_ACTION_HOME)
 
-    fun recents(): Boolean =
+    fun recents() =
         performGlobalAction(GLOBAL_ACTION_RECENTS)
 
     fun screenshot(): Boolean =
@@ -50,83 +49,56 @@ class MyAccessibilityService : AccessibilityService() {
             performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
 
     /**
-     * Read visible accessibility text from the current screen.
+     * Read visible text from the current screen.
      */
     fun getScreenText(): String {
         val root = rootInActiveWindow ?: return ""
 
         val result = StringBuilder()
-        collectNodeText(root, result)
+        collectText(root, result)
 
         return result
             .toString()
-            .replace(Regex("\\n+"), "\n")
+            .replace(Regex("\\s+"), " ")
             .trim()
             .take(12000)
     }
 
-    private fun collectNodeText(
-        node: AccessibilityNodeInfo?,
+    private fun collectText(
+        node: AccessibilityNodeInfo,
         result: StringBuilder
     ) {
-        if (node == null) return
-
-        val text = node.text?.toString()?.trim()
-        val description = node.contentDescription?.toString()?.trim()
-
-        if (!text.isNullOrBlank()) {
-            appendUnique(result, text)
+        node.text?.toString()?.trim()?.let {
+            if (it.isNotEmpty()) {
+                result.append(it).append(" ")
+            }
         }
 
-        if (!description.isNullOrBlank()) {
-            appendUnique(result, description)
+        node.contentDescription?.toString()?.trim()?.let {
+            if (it.isNotEmpty()) {
+                result.append(it).append(" ")
+            }
         }
 
         for (i in 0 until node.childCount) {
-            if (result.length >= 12000) break
+            val child = node.getChild(i) ?: continue
 
             try {
-                collectNodeText(node.getChild(i), result)
-            } catch (e: Exception) {
-                Log.w(
-                    "NOVA",
-                    "Node read failed: ${e.javaClass.simpleName}"
-                )
+                collectText(child, result)
+            } finally {
+                child.recycle()
             }
-        }
-    }
-
-    private fun appendUnique(
-        result: StringBuilder,
-        value: String
-    ) {
-        if (value.isBlank()) return
-
-        val existing = result.toString()
-
-        if (!existing.contains(value)) {
-            if (result.isNotEmpty()) {
-                result.append('\n')
-            }
-
-            result.append(value)
         }
     }
 
     /**
-     * A bound accessibility service is allowed to open screens
-     * from the background.
+     * Open another app from the background.
      */
     fun launch(intent: Intent): Boolean = try {
-        startActivity(
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
+        startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         true
     } catch (e: Exception) {
-        Log.w(
-            "NOVA",
-            "Launch failed: ${e.javaClass.simpleName}"
-        )
+        Log.w("NOVA", "Launch failed: ${e.javaClass.simpleName}")
         false
     }
 

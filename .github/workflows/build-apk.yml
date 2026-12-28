@@ -22,6 +22,9 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Test cloud server guards
+        run: node --test cloud/agent.test.mjs
+
       - name: Test and build debug APK
         run: gradle testDebugUnitTest assembleDebug --stacktrace
 

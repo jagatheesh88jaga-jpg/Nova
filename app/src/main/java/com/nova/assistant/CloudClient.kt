@@ -10,7 +10,9 @@ object CloudClient {
     private const val BASE_URL =
         "https://nova-cloud-zt7b.onrender.com"
 
+    /** token is the server's NOVA_TOKEN. It is never stored in the source code. */
     suspend fun plan(
+        token: String,
         command: String,
         currentApp: String = "",
         screenText: String = ""
@@ -30,6 +32,7 @@ object CloudClient {
                 "Content-Type",
                 "application/json"
             )
+            connection.setRequestProperty("Authorization", "Bearer $token")
 
             val json = """
                 {

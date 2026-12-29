@@ -39,7 +39,7 @@ object TamilNormalizer {
         Concept.NEGATE to words("dont not never no வேண்டாம் வேணாம் கூடாது vendam venam venaam"),
         Concept.PRONOUN to words("that it this அத அதை அதைய இத இதை adha adhai idha idhai"),
         Concept.AGAIN to words("again மறுபடி மறுபடியும் திரும்பவும் marupadi thirumbavum"),
-        Concept.WAKE to words("nova நோவா"),
+        Concept.WAKE to words("nova noah நோவா நோவ நோவோ நோவாவ்"),
         Concept.SENSITIVE to words("delete uninstall password otp pay payment send transfer format reset அழி அழிச்சு டெலீட் பாஸ்வேர்ட் பணம் அனுப்பு"),
         Concept.FILLER to words(
             "please plz ப்ளீஸ் கொஞ்சம் konjam பண்ணு பண்ணுங்க பண்ணி பண்ணலாம் பண்ணிடு pannu pannunga panni " +

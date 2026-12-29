@@ -21,17 +21,24 @@ object VoiceRouting {
         return approvals.any { clean.contains(it) }
     }
 
+    /** Words that chain one action to the next: "open X and then ...". */
+    private val chains = listOf("பண்ணி", "பண்ணிட்டு", "போய்", "போயி", "போயிட்டு", "திறந்து")
+        .map { TamilNormalizer.clean(it) }.toSet()
+
     /**
-     * A goal for the agent starts from the wake word and says more than a fixed command can handle.
-     * Background speech without "நோவா" is never sent to the cloud.
+     * A goal says more than a fixed command can handle. It starts from the wake word, or, while nothing
+     * is playing, names an app or Settings and chains a further action. Other speech stays on the phone.
      */
-    fun isGoal(text: String): Boolean {
+    fun isGoal(text: String, mediaPlaying: Boolean = false): Boolean {
         val tokens = TamilNormalizer.tokenize(text)
-        if (tokens.none { Concept.WAKE in it.concepts }) return false
         if (tokens.any { Concept.NEGATE in it.concepts }) return false
         val app = AppAliases.find(tokens.map { it.text })
-        return tokens.withIndex().any { (i, t) ->
-            t.concepts.isEmpty() && (app == null || i !in app.tokenRange)
+        val more = tokens.withIndex().any { (i, t) ->
+            t.concepts.isEmpty() && t.text !in chains && (app == null || i !in app.tokenRange)
         }
+        if (!more) return false
+        if (tokens.any { Concept.WAKE in it.concepts }) return true
+        val names = app != null || tokens.any { Concept.SETTINGS in it.concepts }
+        return !mediaPlaying && names && tokens.any { it.text in chains }
     }
 }

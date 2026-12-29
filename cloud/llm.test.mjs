@@ -31,3 +31,14 @@ test("gemini errors keep their status", async () => {
     { status: 429, message: "quota" }
   );
 });
+
+test("a busy model is retried, then the backup is used", async () => {
+  const urls = [];
+  const answer = { candidates: [{ content: { parts: [{ text: "{}" }] } }] };
+  await generate(request, { GEMINI_API_KEY: "k" }, async (url) => {
+    urls.push(url);
+    return urls.length < 3 ? reply(503, {}) : reply(200, answer);
+  }, async () => {});
+  assert.equal(urls.length, 3);
+  assert.ok(urls[2].includes("gemini-3.1-flash-lite"));
+});

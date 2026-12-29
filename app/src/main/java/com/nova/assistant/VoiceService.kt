@@ -362,7 +362,12 @@ class VoiceService : Service() {
         if (heard.isEmpty()) {
             return schedule(500)
         }
-        val said = heard.first()
+        // The recognizer may get "Nova" right only in a later guess.
+        val said = heard.firstOrNull(VoiceRouting::isGoal) ?: heard.first()
+        // Shows what was understood, so a misheard command is easy to spot.
+        if (!wakeRequired || VoiceRouting.isGoal(said)) {
+            Toast.makeText(this, "கேட்டது: $said", Toast.LENGTH_SHORT).show()
+        }
         if (task?.isActive == true) {
             // While the agent works, only "stop" and an answer to its question are heard.
             when {
@@ -436,6 +441,7 @@ class VoiceService : Service() {
             log = { Log.d("NOVA", it) }
         )
         update("வேலை செய்யுது — நிறுத்த \"ஸ்டாப்\" சொல்லுங்க")
+        Toast.makeText(this, "Agent யோசிக்கிறது…", Toast.LENGTH_SHORT).show()
         task = scope.launch {
             val result = loop.run(goal)
             task = null

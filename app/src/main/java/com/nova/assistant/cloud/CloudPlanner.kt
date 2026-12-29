@@ -41,7 +41,7 @@ class CloudPlanner(private val token: String) : Planner {
         return when {
             code == 401 -> "Token தப்பா இருக்கு. NOVA setup-ல சரியா போடுங்க."
             code == 429 -> "ரொம்ப வேகமா கேட்குறோம், கொஞ்சம் நேரம் கழிச்சு சொல்லுங்க."
-            upstream != 0 -> "OpenAI error $upstream."
+            upstream != 0 -> "AI service error $upstream."
             else -> "Cloud error $code."
         }
     }

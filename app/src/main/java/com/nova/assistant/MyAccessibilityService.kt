@@ -5,7 +5,6 @@ import android.content.Intent
 import android.os.Build
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
-import android.view.accessibility.AccessibilityNodeInfo
 
 class MyAccessibilityService : AccessibilityService() {
 
@@ -47,49 +46,6 @@ class MyAccessibilityService : AccessibilityService() {
     fun screenshot(): Boolean =
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.P &&
             performGlobalAction(GLOBAL_ACTION_TAKE_SCREENSHOT)
-
-    /**
-     * Read visible text from the current screen.
-     */
-    fun getScreenText(): String {
-        val root = rootInActiveWindow ?: return ""
-
-        val result = StringBuilder()
-        collectText(root, result)
-
-        return result
-            .toString()
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .take(12000)
-    }
-
-    private fun collectText(
-        node: AccessibilityNodeInfo,
-        result: StringBuilder
-    ) {
-        node.text?.toString()?.trim()?.let {
-            if (it.isNotEmpty()) {
-                result.append(it).append(" ")
-            }
-        }
-
-        node.contentDescription?.toString()?.trim()?.let {
-            if (it.isNotEmpty()) {
-                result.append(it).append(" ")
-            }
-        }
-
-        for (i in 0 until node.childCount) {
-            val child = node.getChild(i) ?: continue
-
-            try {
-                collectText(child, result)
-            } finally {
-                child.recycle()
-            }
-        }
-    }
 
     /**
      * Open another app from the background.

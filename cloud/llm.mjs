@@ -7,8 +7,26 @@ export function chooseProvider(env) {
 
 const failure = (message, status) => Object.assign(new Error(message), { status });
 
-async function gemini({ instructions, text, imageBase64, schema }, env, fetcher) {
-  const model = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const BUSY = new Set([500, 503]);
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A busy model often answers a moment later, and if not, another model usually can. */
+async function gemini(request, env, fetcher, pause) {
+  const first = env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+  const backup = env.GEMINI_FALLBACK_MODEL || "gemini-3.1-flash-lite";
+  const models = [first, first, backup];
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await askGemini(models[attempt], request, env, fetcher);
+    } catch (error) {
+      if (!BUSY.has(error.status) || attempt === models.length - 1) throw error;
+      console.warn(`${models[attempt]} busy (${error.status}), trying again`);
+      await pause(1500 * (attempt + 1));
+    }
+  }
+}
+
+async function askGemini(model, { instructions, text, imageBase64, schema }, env, fetcher) {
   const parts = [{ text }];
   if (imageBase64) parts.push({ inlineData: { mimeType: "image/jpeg", data: imageBase64 } });
 
@@ -55,9 +73,9 @@ async function openai({ instructions, text, imageBase64, name, schema }, env) {
 }
 
 /** Returns the parsed JSON answer. Errors carry the service's HTTP status. */
-export async function generate(request, env = process.env, fetcher = fetch) {
+export async function generate(request, env = process.env, fetcher = fetch, pause = sleep) {
   const provider = chooseProvider(env);
-  if (provider === "gemini") return gemini(request, env, fetcher);
+  if (provider === "gemini") return gemini(request, env, fetcher, pause);
   if (provider === "openai") return openai(request, env);
   throw failure(`Unknown NOVA_PROVIDER: ${provider}`, 500);
 }

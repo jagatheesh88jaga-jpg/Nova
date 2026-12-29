@@ -99,6 +99,7 @@ class AgentLoopTest {
         assertTrue(VoiceRouting.isGoal(heard))
         assertFalse(VoiceRouting.isGoal(heard, mediaPlaying = true))
         assertFalse(VoiceRouting.isGoal("யூடியூப் ஓபன் பண்ணு"))
+        assertTrue(VoiceRouting.isGoal("ஸ்னாப் சீட் ஓபன் பண்ணி ஒரு போட்டோ செலக்ட் பண்ணி எடிட் பண்ணு"))
         assertTrue(VoiceRouting.isApproval("ஆம் செய்யலாம்"))
         assertFalse(VoiceRouting.isApproval("வேண்டாம்"))
     }

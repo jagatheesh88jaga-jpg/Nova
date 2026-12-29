@@ -27,7 +27,7 @@ object VoiceRouting {
 
     /**
      * A goal says more than a fixed command can handle. It starts from the wake word, or, while nothing
-     * is playing, names an app or Settings and chains a further action. Other speech stays on the phone.
+     * is playing, asks to open something (any app) and chains a further action. Other speech stays on the phone.
      */
     fun isGoal(text: String, mediaPlaying: Boolean = false): Boolean {
         val tokens = TamilNormalizer.tokenize(text)
@@ -38,7 +38,9 @@ object VoiceRouting {
         }
         if (!more) return false
         if (tokens.any { Concept.WAKE in it.concepts }) return true
-        val names = app != null || tokens.any { Concept.SETTINGS in it.concepts }
+        // "X open பண்ணி ..." is a command even when NOVA has never heard of X.
+        val names = app != null ||
+            tokens.any { Concept.SETTINGS in it.concepts || Concept.OPEN in it.concepts }
         return !mediaPlaying && names && tokens.any { it.text in chains }
     }
 }

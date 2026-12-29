@@ -363,9 +363,9 @@ class VoiceService : Service() {
             return schedule(500)
         }
         // The recognizer may get "Nova" right only in a later guess.
-        val said = heard.firstOrNull(VoiceRouting::isGoal) ?: heard.first()
+        val said = heard.firstOrNull { VoiceRouting.isGoal(it, wakeRequired) } ?: heard.first()
         // Shows what was understood, so a misheard command is easy to spot.
-        if (!wakeRequired || VoiceRouting.isGoal(said)) {
+        if (!wakeRequired || VoiceRouting.isGoal(said, wakeRequired)) {
             Toast.makeText(this, "கேட்டது: $said", Toast.LENGTH_SHORT).show()
         }
         if (task?.isActive == true) {
@@ -385,7 +385,7 @@ class VoiceService : Service() {
             }
             return
         }
-        if (VoiceRouting.isGoal(said)) return startTask(said)
+        if (VoiceRouting.isGoal(said, wakeRequired)) return startTask(said)
 
         val command = processor.process(
             heard,

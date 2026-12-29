@@ -95,6 +95,10 @@ class AgentLoopTest {
         assertFalse(VoiceRouting.isGoal("settings ல dark mode on பண்ணு"))
         assertFalse(VoiceRouting.isGoal("நோவா youtube open பண்ணு"))
         assertTrue(VoiceRouting.isStop("stop nova"))
+        val heard = "யூடியூப் ஓபன் பண்ணி சர்ச் ஆப்ஷன் ஓபன் பண்ணு"
+        assertTrue(VoiceRouting.isGoal(heard))
+        assertFalse(VoiceRouting.isGoal(heard, mediaPlaying = true))
+        assertFalse(VoiceRouting.isGoal("யூடியூப் ஓபன் பண்ணு"))
         assertTrue(VoiceRouting.isApproval("ஆம் செய்யலாம்"))
         assertFalse(VoiceRouting.isApproval("வேண்டாம்"))
     }

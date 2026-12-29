@@ -29,7 +29,7 @@ export function createRateLimiter(limit, windowMs, clock = Date.now) {
 }
 
 export const ACTIONS = [
-  "OPEN_APP", "TAP", "LONG_PRESS", "TYPE_TEXT", "CLEAR_TEXT", "SCROLL", "SWIPE",
+  "OPEN_APP", "TAP", "LONG_PRESS", "TYPE_TEXT", "CLEAR_TEXT", "SUBMIT", "SCROLL", "SWIPE",
   "BACK", "HOME", "RECENTS", "WAIT", "SCREENSHOT", "READ_SCREEN", "ASK_USER", "REPORT"
 ];
 

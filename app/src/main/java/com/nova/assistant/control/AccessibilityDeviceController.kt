@@ -61,6 +61,12 @@ class AccessibilityDeviceController(private val service: MyAccessibilityService)
 
     override fun clearText(id: String) = typeText(id, "")
 
+    override fun submit(id: String): Boolean {
+        if (Build.VERSION.SDK_INT < 30) return false
+        val enter = AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
+        return node(id)?.takeIf { !it.isPassword }?.performAction(enter) == true
+    }
+
     override fun select(id: String) = node(id)?.performAction(AccessibilityNodeInfo.ACTION_SELECT) == true
 
     override fun copy(id: String) =

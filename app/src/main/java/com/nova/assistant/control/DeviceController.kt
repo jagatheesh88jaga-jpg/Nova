@@ -15,6 +15,8 @@ interface DeviceController {
     suspend fun longPress(id: String): Boolean
     fun typeText(id: String, text: String): Boolean
     fun clearText(id: String): Boolean
+    /** The keyboard's enter or search key. Android 11 and newer. */
+    fun submit(id: String): Boolean
     fun select(id: String): Boolean
     fun copy(id: String): Boolean
     fun paste(id: String): Boolean

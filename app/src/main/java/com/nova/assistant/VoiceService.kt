@@ -27,6 +27,18 @@ import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import android.widget.Toast
 import java.util.Locale
+import com.nova.assistant.agent.AgentLoop
+import com.nova.assistant.agent.VoiceRouting
+import com.nova.assistant.cloud.CloudPlanner
+import com.nova.assistant.control.AccessibilityDeviceController
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class VoiceService : Service() {
 
@@ -46,6 +58,9 @@ class VoiceService : Service() {
     private var wakeRequired = false
     private var failures = 0
     private var status = ""
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private var task: Job? = null
+    private var approval: CompletableDeferred<Boolean>? = null
 
     private val listenTask = Runnable { listen() }
     private val watchdog = Runnable { resetRecognizer(1000) }
@@ -58,6 +73,7 @@ class VoiceService : Service() {
                 schedule(500)
                 update(if (paused) PAUSED else LISTENING)
             } else {
+                cancelTask()
                 stopListening()
                 update("Screen off — mic நிறுத்தப்பட்டது")
             }
@@ -118,6 +134,7 @@ class VoiceService : Service() {
         when (intent?.action) {
             ACTION_PAUSE -> {
                 paused = true
+                cancelTask()
                 stopListening()
                 update(PAUSED)
             }
@@ -345,6 +362,26 @@ class VoiceService : Service() {
         if (heard.isEmpty()) {
             return schedule(500)
         }
+        val said = heard.first()
+        if (task?.isActive == true) {
+            // While the agent works, only "stop" and an answer to its question are heard.
+            when {
+                heard.any(VoiceRouting::isStop) -> {
+                    cancelTask()
+                    say("நிறுத்திட்டேன்.")
+                }
+                approval != null -> {
+                    // Other speech, such as a video playing, is neither yes nor no.
+                    if (VoiceRouting.isApproval(said)) approval?.complete(true)
+                    else if (VoiceRouting.isRefusal(said)) approval?.complete(false)
+                    schedule(300)
+                }
+                else -> schedule(300)
+            }
+            return
+        }
+        if (VoiceRouting.isGoal(said)) return startTask(said)
+
         val command = processor.process(
             heard,
             wakeRequired
@@ -380,7 +417,56 @@ class VoiceService : Service() {
         }
     }
 
+    private fun startTask(goal: String) {
+        val service = MyAccessibilityService.instance
+            ?: return say("NOVA Accessibility-ஐ ON பண்ணுங்க.")
+        val token = NovaPrefs.token(this)
+            ?: return say("NOVA setup-ல server token போடுங்க.")
+        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        @Suppress("DEPRECATION")
+        val apps = packageManager.queryIntentActivities(launcher, 0)
+            .map { it.loadLabel(packageManager).toString() }
+            .distinct()
+            .take(200)
+        val loop = AgentLoop(
+            AccessibilityDeviceController(service),
+            CloudPlanner(token),
+            apps,
+            confirm = ::askApproval,
+            log = { Log.d("NOVA", it) }
+        )
+        update("வேலை செய்யுது — நிறுத்த \"ஸ்டாப்\" சொல்லுங்க")
+        task = scope.launch {
+            val result = loop.run(goal)
+            task = null
+            update(LISTENING)
+            say(result.message)
+        }
+        schedule(300)
+    }
+
+    private suspend fun askApproval(question: String): Boolean {
+        val answer = CompletableDeferred<Boolean>()
+        approval = answer
+        // The question must not contain the approval words, or the microphone could hear NOVA approve itself.
+        say(question)
+        return try {
+            withTimeoutOrNull(30_000) { answer.await() } == true
+        } finally {
+            approval = null
+        }
+    }
+
+    private fun cancelTask() {
+        task?.cancel()
+        task = null
+        approval = null
+        update(if (paused) PAUSED else LISTENING)
+    }
+
     private fun say(text: String) {
+        // Shown as well as spoken, so it can be read and screenshotted.
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show()
         val engine = tts
 
         if (engine != null && ttsReady) {
@@ -396,18 +482,12 @@ class VoiceService : Service() {
                 ) == TextToSpeech.SUCCESS
             ) {
                 handler.removeCallbacks(speechDone)
-                handler.postDelayed(speechDone, 6000)
+                handler.postDelayed(speechDone, 6000L + text.length * 150L)
                 return
             }
 
             speaking = false
         }
-
-        Toast.makeText(
-            this,
-            text,
-            Toast.LENGTH_SHORT
-        ).show()
 
         schedule(1000)
     }
@@ -469,10 +549,25 @@ class VoiceService : Service() {
             .addAction(
                 action("Stop", ACTION_STOP, 3)
             )
+            .addAction(
+                Notification.Action.Builder(
+                    null,
+                    "Setup",
+                    PendingIntent.getActivity(
+                        this,
+                        4,
+                        Intent(this, MainActivity::class.java)
+                            .putExtra(MainActivity.EXTRA_SETUP, true)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    )
+                ).build()
+            )
             .build()
 
     override fun onDestroy() {
         started = false
+        scope.cancel()
         stopListening()
         handler.removeCallbacksAndMessages(null)
         unregisterReceiver(screenReceiver)

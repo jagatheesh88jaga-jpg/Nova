@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">NOVA</string>
-    <string name="accessibility_description">NOVA uses this to go Back, Home, show Recents, take screenshots and open apps when you ask by voice. It sees which app is in front and Android allows it to read what is on screen. This version does not send screen content anywhere.</string>
+    <string name="accessibility_description">NOVA uses this to go Back, Home, show Recents, take screenshots and open apps when you ask by voice. It sees which app is in front and Android allows it to read what is on screen. It is also allowed to tap, swipe and take screenshots for the tasks you give it. This version does not send screen content anywhere.</string>
 </resources>

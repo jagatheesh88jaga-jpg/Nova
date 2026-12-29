@@ -1,8 +1,8 @@
 import express from "express";
-import OpenAI from "openai";
 import {
-  checkAuth, createRateLimiter, jsonFormat, PLAN_SCHEMA, VERIFY_SCHEMA
+  checkAuth, createRateLimiter, PLAN_SCHEMA, VERIFY_SCHEMA
 } from "./agent.mjs";
+import { chooseProvider, generate } from "./llm.mjs";
 
 const app = express();
 
@@ -24,12 +24,6 @@ app.use("/v1", (req, res, next) => {
 });
 
 app.use(express.json({ limit: "12mb" }));
-
-const client = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY
-});
-
-const MODEL = process.env.NOVA_MODEL || "gpt-6.3-astra";
 
 const NOVA_INSTRUCTIONS = `
 You are NOVA, a Tamil-first Android AI agent.
@@ -124,10 +118,7 @@ app.post("/v1/agent/plan", async (req, res) => {
           : []
     };
 
-    const userContent = [
-      {
-        type: "input_text",
-        text: `
+    const text = `
 USER COMMAND:
 ${command}
 
@@ -147,34 +138,20 @@ INSTALLED APPS:
 ${JSON.stringify(Array.isArray(installed_apps) ? installed_apps.slice(0, 200) : [])}
 
 Return the next step for NOVA.
-`
-      }
-    ];
+`;
 
-    if (screenshot_base64) {
-      userContent.push({
-        type: "input_image",
-        image_url: `data:image/jpeg;base64,${screenshot_base64}`
-      });
-    }
-
-    const response = await client.responses.create({
-      model: MODEL,
+    const plan = await generate({
       instructions: NOVA_INSTRUCTIONS,
-      input: [
-        {
-          role: "user",
-          content: userContent
-        }
-      ],
-      text: jsonFormat("nova_plan", PLAN_SCHEMA),
-      store: false
+      text,
+      imageBase64: screenshot_base64,
+      name: "nova_plan",
+      schema: PLAN_SCHEMA
     });
 
     res.json({
       ok: true,
       session_id: context.session_id,
-      plan: JSON.parse(response.output_text)
+      plan
     });
 
   } catch (error) {
@@ -205,10 +182,7 @@ app.post("/v1/agent/verify", async (req, res) => {
       });
     }
 
-    const content = [
-      {
-        type: "input_text",
-        text: `
+    const text = `
 Verify whether the requested action was actually completed.
 
 USER REQUEST:
@@ -226,34 +200,20 @@ ${after_screen_text || "not available"}
 Set status to SUCCESS, RETRY or ASK and give a short Tamil message.
 
 Do not say SUCCESS unless the screen evidence supports it.
-`
-      }
-    ];
+`;
 
-    if (screenshot_base64) {
-      content.push({
-        type: "input_image",
-        image_url: `data:image/jpeg;base64,${screenshot_base64}`
-      });
-    }
-
-    const response = await client.responses.create({
-      model: MODEL,
+    const verification = await generate({
       instructions: NOVA_INSTRUCTIONS,
-      input: [
-        {
-          role: "user",
-          content
-        }
-      ],
-      text: jsonFormat("nova_verification", VERIFY_SCHEMA),
-      store: false
+      text,
+      imageBase64: screenshot_base64,
+      name: "nova_verification",
+      schema: VERIFY_SCHEMA
     });
 
     res.json({
       ok: true,
       session_id: cleanText(session_id),
-      verification: JSON.parse(response.output_text)
+      verification
     });
 
   } catch (error) {
@@ -269,5 +229,5 @@ Do not say SUCCESS unless the screen evidence supports it.
 const PORT = Number(process.env.PORT || 8080);
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`NOVA Cloud running on port ${PORT}`);
+  console.log(`NOVA Cloud running on port ${PORT} using ${chooseProvider(process.env)}`);
 });

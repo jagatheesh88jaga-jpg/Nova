@@ -38,7 +38,7 @@ jobs:
             -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
       - name: Test cloud server guards
-        run: node --test cloud/agent.test.mjs
+        run: node --test cloud/agent.test.mjs cloud/llm.test.mjs
 
       - name: Test and build debug APK
         run: gradle testDebugUnitTest assembleDebug --stacktrace

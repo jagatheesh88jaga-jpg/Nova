@@ -63,7 +63,3 @@ export const VERIFY_SCHEMA = object({
   status: { type: "string", enum: ["SUCCESS", "RETRY", "ASK"] },
   message: { type: "string" }
 });
-
-export const jsonFormat = (name, schema) => ({
-  format: { type: "json_schema", name, strict: true, schema }
-});
